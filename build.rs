@@ -10,5 +10,5 @@ fn main() {
             config.include(path);
         }
     }
-    config.flag("-std=c++14").build("src/lib.rs");
+    config.flag("-std=c++17").build("src/lib.rs");
 }
