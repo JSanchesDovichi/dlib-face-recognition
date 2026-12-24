@@ -44,6 +44,9 @@ RUN bzip2 -d /opt/dlib_face_recognition_resnet_model_v1.dat.bz2 \
     /opt/mmod_human_face_detector.dat.bz2 \
     /opt/shape_predictor_68_face_landmarks_GTX.dat.bz2
 
+FROM opensuse/tumbleweed:latest AS runtime
+WORKDIR /app
+
 RUN zypper --non-interactive refresh && \
     zypper --non-interactive install --no-recommends \
         "libdlib20_*" \
