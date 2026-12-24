@@ -1,29 +1,36 @@
-FROM lukemathwalker/cargo-chef:0.1.73-rust-1.92-slim-trixie AS chef
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    cmake \
-       libdlib-dev \
-       libopenblas-dev \
-       mold \
-       clang \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY container_link_config.toml .cargo/config.toml
-
+FROM opensuse/tumbleweed:latest AS chef
 WORKDIR /app
 
+RUN zypper --non-interactive refresh && \
+    zypper --non-interactive install --no-recommends \
+        rust \
+        cargo \
+        gcc-c++ \
+        clang \
+        mold \
+        cmake \
+        pkg-config \
+        dlib-devel \
+        openblas-devel && \
+    zypper clean --all
+
+# Configure Rust to use mold via clang as the linker driver
+ENV RUSTFLAGS="-C linker=clang -C link-arg=-fuse-ld=mold"
+
+# Install cargo-chef
+RUN cargo install --locked cargo-chef
+
+# 2. Planner: compute the dependency recipe
 FROM chef AS planner
 COPY . .
 RUN cargo chef prepare --bin dfr_starter_template --recipe-path recipe.json
 
 FROM chef AS builder
 COPY --from=planner /app/recipe.json recipe.json
-# Build dependencies - this is the caching Docker layer!
-RUN mold -run cargo chef cook --release --recipe-path recipe.json
-# Build application
-COPY . .
+RUN cargo chef cook --release --recipe-path recipe.json
 
-RUN mold -run cargo build --release --bin dfr_starter_template
+COPY . .
+RUN cargo build --release --bin dfr_starter_template
 
 FROM alpine:3.23.2 AS unzipper
 WORKDIR /downloaded_files
@@ -37,15 +44,13 @@ RUN bzip2 -d /opt/dlib_face_recognition_resnet_model_v1.dat.bz2 \
     /opt/mmod_human_face_detector.dat.bz2 \
     /opt/shape_predictor_68_face_landmarks_GTX.dat.bz2
 
-# We do not need the Rust toolchain to run the binary!
-FROM debian:trixie-slim
+RUN zypper --non-interactive refresh && \
+    zypper --non-interactive install --no-recommends \
+        "libdlib20_*" \
+        "libopenblas_*" \
+        ca-certificates && \
+    zypper clean --all
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libdlib19.2 \
-    libopenblas0 \
-    && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
 COPY --from=builder /app/target/release/dfr_starter_template /usr/local/bin
 COPY --from=unzipper /opt/ /app/models/
 COPY ./assets /app/assets

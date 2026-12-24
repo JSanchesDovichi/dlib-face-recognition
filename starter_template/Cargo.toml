@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 dlib-face-recognition = { git = "https://github.com/JSanchesDovichi/dlib-face-recognition", branch = "trimmed" }
-image = {  version = "0.24", features = ["jpeg"] }
+image = {  version = "0.25", features = ["jpeg"] }
 
 [[bin]]
 name = "dfr_starter_template"
